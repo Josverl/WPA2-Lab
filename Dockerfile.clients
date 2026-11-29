@@ -1,0 +1,6 @@
+FROM freeradius/freeradius-server:3.2.11@sha256:41846934e7c38c17ac43be6a9e66413849a63d76d6457c1683822063f8392219
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends freeradius-utils eapoltest python3
+ENTRYPOINT []
+CMD ["python3", "/lab/scripts/eap_probe.py", "--mode", "peap"]

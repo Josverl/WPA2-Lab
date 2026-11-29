@@ -1,0 +1,125 @@
+{
+  "format": "micropython-wpa2-network",
+  "version": 1,
+  "revision": 7,
+  "lab": {
+    "subnet": "192.168.1.0/24",
+    "gateway": "192.168.1.254",
+    "host": "192.168.1.58",
+    "ap": "192.168.1.253",
+    "ssid": "MPY-Enterprise-Lab",
+    "domain": "radius.wpa2-lab.test",
+    "radiusPort": 1812,
+    "httpPort": 8080
+  },
+  "excludedSubnets": [
+    {
+      "cidr": "192.168.50.0/24",
+      "reason": "Tailscale subnet route, table 52"
+    },
+    {
+      "cidr": "100.64.0.0/10",
+      "reason": "Tailscale address space"
+    },
+    {
+      "cidr": "172.17.0.0/16",
+      "reason": "Docker Desktop bridge"
+    },
+    {
+      "cidr": "192.168.65.0/24",
+      "reason": "Docker Desktop VM networking"
+    },
+    {
+      "cidr": "172.30.77.0/24",
+      "reason": "lab container network"
+    }
+  ],
+  "devices": [
+    {
+      "id": "uplink",
+      "label": "Existing LAN / internetans ",
+      "address": "192.168.1.0/24",
+      "status": "verified"
+    },
+    {
+      "id": "router",
+      "label": "ASUS RT-AC68U / Merlin AP",
+      "address": "192.168.1.253",
+      "status": "verified"
+    },
+    {
+      "id": "host",
+      "label": "Ubuntu host / Ethernet",
+      "address": "192.168.1.58",
+      "status": "verified"
+    },
+    {
+      "id": "docker",
+      "label": "Docker Desktop / FreeRADIUS",
+      "address": "Localhost verified; LAN publish pending",
+      "status": "verified"
+    },
+    {
+      "id": "android",
+      "label": "Windows 11 / Android 14 verification",
+      "address": "Lab DHCP",
+      "status": "verified"
+    },
+    {
+      "id": "boards",
+      "label": "ESP32, C3, S3, C5, C6",
+      "address": "Lab DHCP + host USB",
+      "status": "planned"
+    },
+    {
+      "id": "wpa3",
+      "label": "Supplemental WPA3 / PMF AP",
+      "address": "Hardware decision deferred",
+      "status": "blocked"
+    }
+  ],
+  "links": [
+    {
+      "id": "wan",
+      "from": "uplink",
+      "to": "router",
+      "label": "ASUS AP bridges to the existing LAN; no new subnet, NAT or DHCP server"
+    },
+    {
+      "id": "ethernet",
+      "from": "uplink",
+      "to": "host",
+      "label": "Existing wired LAN; preserve host address 192.168.1.58"
+    },
+    {
+      "id": "radius",
+      "from": "host",
+      "to": "docker",
+      "label": "UDP 1812 RADIUS; TCP 8080 verification HTTP"
+    },
+    {
+      "id": "phone",
+      "from": "router",
+      "to": "android",
+      "label": "2.4 GHz WPA2-Enterprise; CA + domain verification"
+    },
+    {
+      "id": "wifi",
+      "from": "router",
+      "to": "boards",
+      "label": "2.4 GHz; add 5 GHz for C5 band tests"
+    },
+    {
+      "id": "usb",
+      "from": "host",
+      "to": "boards",
+      "label": "Android 14 VerificationHost mpremote / esptool; not Desktop USB passthrough"
+    },
+    {
+      "id": "extended",
+      "from": "wpa3",
+      "to": "boards",
+      "label": "WPA3 / transition / PMF runtime coverage blocked"
+    }
+  ]
+}

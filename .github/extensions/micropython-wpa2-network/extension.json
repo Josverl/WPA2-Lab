@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [{
+    "id": "micropython-wpa2-network",
+    "displayName": "MicroPython Enterprise Network",
+    "description": "Edits the proposed WPA-Enterprise lab topology and tracks verification without changing live networking.",
+    "actions": [
+      {"name": "get_topology", "description": "Reads the persisted lab topology, excluded subnets, and verification status."},
+      {
+        "name": "update_topology",
+        "description": "Saves edited lab addresses, device status, and connections after checking route exclusions and revision.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["expectedRevision", "lab", "devices", "links"],
+          "properties": {
+            "expectedRevision": {"type": "integer", "minimum": 0},
+            "lab": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["subnet", "gateway", "host", "ap", "ssid", "domain", "radiusPort", "httpPort"],
+              "properties": {
+                "subnet": {"type": "string"},
+                "gateway": {"type": "string"},
+                "host": {"type": "string"},
+                "ap": {"type": ["string", "null"]},
+                "ssid": {"type": "string"},
+                "domain": {"type": "string"},
+                "radiusPort": {"type": "integer", "minimum": 1, "maximum": 65535},
+                "httpPort": {"type": "integer", "minimum": 1, "maximum": 65535}
+              }
+            },
+            "devices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "label", "address", "status"],
+                "properties": {
+                  "id": {"type": "string"},
+                  "label": {"type": "string"},
+                  "address": {"type": "string"},
+                  "status": {"type": "string", "enum": ["planned", "verified", "blocked"]}
+                }
+              }
+            },
+            "links": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "from", "to", "label"],
+                "properties": {
+                  "id": {"type": "string"},
+                  "from": {"type": "string"},
+                  "to": {"type": "string"},
+                  "label": {"type": "string"}
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }]
+}

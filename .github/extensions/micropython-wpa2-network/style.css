@@ -1,0 +1,18 @@
+:root { color-scheme: dark light; font-family: system-ui, sans-serif; background: #101827; color: #e5edf7; }
+body { max-width: 1100px; margin: 0 auto; padding: 28px; }
+header { border-bottom: 1px solid #34435c; margin-bottom: 24px; }
+h1 { font-size: 2rem; margin: 6px 0; } h2 { font-size: 1.2rem; margin-top: 26px; }
+p { line-height: 1.6; } .eyebrow { letter-spacing: .13em; color: #8ebdf9; font-size: .8rem; }
+section, form { background: #182338; padding: 12px 24px; border-radius: 12px; margin: 18px 0; }
+svg { width: 100%; height: auto; } svg rect { fill: #24334c; stroke: #547091; stroke-width: 2; rx: 10; }
+svg text { fill: #e5edf7; font-size: 15px; } svg .address { fill: #a8bed7; font-size: 12px; }
+svg .edge { stroke: #668bb7; stroke-width: 2; } svg .verified rect { stroke: #55c6a4; } svg .blocked rect { stroke: #eda765; }
+svg .badge { font-size: 12px; fill: #c9d9ec; }
+label { display: block; margin: 12px 0; font-size: .9rem; }
+input, select { display: block; width: 100%; box-sizing: border-box; margin-top: 5px; background: #101827; color: #e5edf7; border: 1px solid #61718a; border-radius: 5px; padding: 9px; font: inherit; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid #85baff; outline-offset: 2px; }
+button { background: #a3c9ff; border: 0; border-radius: 5px; padding: 11px 16px; color: #101827; font-weight: 600; cursor: pointer; }
+button:disabled { opacity: .6; cursor: wait; } .buttons { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+#status { min-height: 24px; color: #a3c9ff; } #status.error { color: #ffc1ad; }
+.note { color: #b5c7dd; } fieldset { border: 1px solid #34435c; border-radius: 6px; margin: 12px 0; }
+li { margin: 9px 0; } @media (max-width: 600px) { body { padding: 12px; } section, form { padding: 12px; } }

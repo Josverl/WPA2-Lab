@@ -1,0 +1,51 @@
+name: micropython-wpa2-lab
+services:
+  radius:
+    image: freeradius/freeradius-server:3.2.11@sha256:41846934e7c38c17ac43be6a9e66413849a63d76d6457c1683822063f8392219
+    user: "${LAB_UID:?Run scripts/prepare.py}:${LAB_GID:?Run scripts/prepare.py}"
+    command: ["-l", "stdout"]
+    volumes:
+      - ./local/raddb:/etc/freeradius:ro
+    ports:
+      - "${LAB_BIND_IP:?Set the intended host interface}:1812:1812/udp"
+    networks:
+      lab:
+        ipv4_address: 172.30.77.2
+    healthcheck:
+      test: ["CMD", "freeradius", "-C", "-l", "stdout"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+  http:
+    image: micropython-wpa2-clients:local
+    build:
+      context: .
+      dockerfile: Dockerfile.clients
+    user: "${LAB_UID}:${LAB_GID}"
+    command: ["python3", "-m", "http.server", "8080", "--bind", "0.0.0.0", "--directory", "/public"]
+    volumes:
+      - ./public:/public:ro
+    ports:
+      - "${LAB_BIND_IP}:8080:8080"
+    networks:
+      lab:
+        ipv4_address: 172.30.77.4
+  clients:
+    image: micropython-wpa2-clients:local
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: Dockerfile.clients
+    user: "${LAB_UID}:${LAB_GID}"
+    working_dir: /lab
+    volumes:
+      - .:/lab:ro
+    command: ["python3", "scripts/eap_probe.py", "--mode", "peap"]
+    networks:
+      lab:
+        ipv4_address: 172.30.77.3
+networks:
+  lab:
+    ipam:
+      config:
+        - subnet: 172.30.77.0/24

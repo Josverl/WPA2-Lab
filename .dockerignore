@@ -1,0 +1,5 @@
+local/
+builds/
+results/
+.github/
+__pycache__/

@@ -1,0 +1,7 @@
+local/
+builds/
+results/
+__pycache__/
+*.lock
+*.tmp
+public/ca.pem

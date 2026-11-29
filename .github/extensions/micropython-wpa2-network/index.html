@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MicroPython Enterprise Network</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <header>
+    <p class="eyebrow">MICROPYTHON / WPA-ENTERPRISE</p>
+    <h1>Network infrastructure</h1>
+    <p>Edit the design, not the live network. Verification status is manually recorded.</p>
+  </header>
+  <main>
+    <section aria-labelledby="topology-heading">
+      <h2 id="topology-heading">Proposed topology</h2>
+      <svg id="diagram" viewBox="0 0 880 600" role="img" aria-label="Existing LAN with ASUS access point, unchanged wired RADIUS host, Android and ESP32 clients"></svg>
+      <p class="note">WPA2: physical ASUS radio + containerized RADIUS. WPA3/PMF: supplemental AP decision deferred.</p>
+    </section>
+    <form id="editor">
+      <h2>Existing LAN addressing</h2>
+      <div id="lab-fields"></div>
+      <h2>Devices and verification</h2>
+      <div id="device-fields"></div>
+      <h2>Connections</h2>
+      <div id="link-fields"></div>
+      <div class="buttons">
+        <button type="submit">Save design</button>
+        <button type="button" id="reload">Reload saved design</button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+    </form>
+    <section aria-labelledby="exclusions-heading">
+      <h2 id="exclusions-heading">Do not overlap these routes</h2>
+      <ul id="exclusions"></ul>
+      <p>Snapshot, not a live routing feed. Recheck all route tables and Docker networks before applying changes. IPv6 lab addressing is not configured.</p>
+    </section>
+  </main>
+</body>
+</html>
