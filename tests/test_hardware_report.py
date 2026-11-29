@@ -126,7 +126,7 @@ class ReportTest(unittest.TestCase):
             ):
                 run = board / name
                 run.mkdir()
-                file = "ports/esp32/network_wlan_enterprise_args.py" if name.startswith("args") else "multi_wlan/enterprise.py"
+                file = "ports/esp32/esp32_validate_eap.py" if name.startswith("args") else "multi_wlan/enterprise.py"
                 (run / "_results.json").write_text(json.dumps({
                     "args": {"test_instance": ["cpython", "/dev/ttyACM0"], "files": [file], "result_dir": str(run)},
                     "results": [[file, "fail", ""]], "failed_tests": [file],
@@ -244,7 +244,7 @@ class ReportTest(unittest.TestCase):
             self.assertIn("Command timed out after 1 seconds", content)
             self.assertEqual(json.loads((run / "failure-catalog.json").read_text())["failures"][0]["exit_status"], "timeout")
 
-    def test_full_failure_output_and_identity_diff_survive_every_regeneration(self):
+    def test_full_failure_output_survives_every_regeneration(self):
         with tempfile.TemporaryDirectory(prefix="wpa2-report-test-") as temporary:
             root = Path(temporary)
             results = root / "results"
@@ -258,9 +258,6 @@ class ReportTest(unittest.TestCase):
             (run / "_results.json").write_text(json.dumps(report))
             failure = "Traceback (most recent call last):\nRuntimeError: actual EAP failure\n"
             run.with_suffix(".log").write_text(failure)
-            patches = root / "local/patches"
-            patches.mkdir(parents=True)
-            (patches / "eap-tls-identity.patch").write_text("- old identity handling\n+ TLS identity handling\n")
             with patch.object(reporter, "ROOT", root), patch.object(reporter, "RESULTS", results):
                 for iteration in range(2):
                     if iteration:
@@ -268,7 +265,6 @@ class ReportTest(unittest.TestCase):
                     content = reporter.update_report().read_text()
                     self.assertIn("INVALID (scheduling)" if iteration else "**FAIL** (1)", content)
                     self.assertIn(failure, content)
-                    self.assertIn("+ TLS identity handling", content)
                     self.assertIn("python run-multitests.py", content)
 
     def test_aborted_runner_without_results_is_reported_with_complete_log(self):

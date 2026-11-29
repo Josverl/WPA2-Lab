@@ -30,7 +30,7 @@ def text(path: Path) -> str:
 
 def group(path: Path, files: list[str], metadata: dict | None = None) -> str:
     """Classify a run from its selected tests, case metadata and directory name."""
-    if any("network_wlan_enterprise_args" in file for file in files):
+    if any("esp32_validate_eap" in file for file in files):
         return "args"
     case = (metadata or {}).get("case", "positive")
     experimental = (metadata or {}).get("mode", "").startswith("tls")
@@ -265,15 +265,6 @@ def update_report(board: str | None = None, build: str | None = None, flash: str
         for run in runs:
             if run["metadata"].get("invalid_reason"):
                 lines += ["", f"Invalidated {run['board']} {run['group']}: {run['metadata']['invalid_reason']}", ""]
-        identity_patch = ROOT / "local/patches/eap-tls-identity.patch"
-        if identity_patch.is_file():
-            lines += [
-                "", "## Experimental fix: EAP-TLS outer identity (non-blocking)", "",
-                "Baseline C6 EAP-TLS failed because the binding did not apply an outer",
-                "identity. The identity fix is proven by a successful physical C6",
-                "plain-key TLS connection and data transfer. Encrypted-key behavior",
-                "is a separate investigation.", "", "```diff", text(identity_patch), "```", "",
-            ]
         for experimental in (False, True):
             heading = "Experimental failure details (non-blocking)" if experimental else "Core / shared failure details"
             lines += ["", f"## {heading}", ""]

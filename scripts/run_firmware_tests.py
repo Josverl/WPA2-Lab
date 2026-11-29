@@ -188,7 +188,7 @@ def main() -> None:
         }, indent=2) + "\n")
         output = execute([
             sys.executable, str(tests / "run-tests.py"), "-t", args.serial, "-r", str(args_run),
-            "ports/esp32/network_wlan_enterprise_args.py",
+            "ports/esp32/esp32_validate_eap.py",
         ], cwd=tests)
         print(output)
         if re.search(r"\bskip\b", output):

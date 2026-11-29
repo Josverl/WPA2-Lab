@@ -313,7 +313,7 @@ do not disable time validation as the standard workaround.
 
 The two new MicroPython tests serve different purposes:
 
-- `tests/ports/esp32/network_wlan_enterprise_args.py` checks twelve invalid API
+- `tests/ports/esp32/esp32_validate_eap.py` checks twelve invalid API
   configurations and the experimental-TLS argument gate. Expected exceptions are
   the success criterion; no AP or RADIUS server is required.
 - `tests/multi_wlan/enterprise.py` runs a CPython TCP server and one MicroPython
