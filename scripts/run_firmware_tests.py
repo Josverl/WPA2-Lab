@@ -5,15 +5,16 @@ The driver changes private board fixtures and Wi-Fi state, but does not flash fi
 """
 
 import argparse
-from datetime import datetime, timezone
 import fcntl
 import json
-from pathlib import Path
 import re
 import shlex
 import shutil
 import subprocess
 import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
 
 from prepare import MODES, ROOT
 from update_hardware_report import update_report
@@ -75,7 +76,22 @@ def execute(command: list[str], timeout: int = 120, cwd: Path | None = None, log
     if runner and log is None:
         log = result_directory.with_suffix(".log")
     try:
-        result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        for attempt in range(3):
+            result = subprocess.run(
+                command,
+                cwd=cwd,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+            )
+            output = result.stdout + result.stderr
+            if (
+                result.returncode == 0
+                or "failed to access" not in output
+                or attempt == 2
+            ):
+                break
+            time.sleep(1)
     except subprocess.TimeoutExpired as error:
         if result_directory is None and board is not None:
             result_directory = ROOT / "results" / board / f"fixture-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}"
@@ -121,6 +137,21 @@ def execute(command: list[str], timeout: int = 120, cwd: Path | None = None, log
         print(result.stderr)
         raise RuntimeError(f"{command[0]} failed (exit {result.returncode})")
     return result.stdout
+
+
+def load_current_firmware(results: Path, board: str, profile: str) -> dict:
+    """Load and validate the firmware record written by the suite after flashing."""
+    path = results / "current-firmware.json"
+    if not path.is_file():
+        raise RuntimeError(f"Current firmware metadata is missing: {path}")
+    metadata = json.loads(path.read_text())
+    if metadata.get("board") != board or metadata.get("profile") != profile:
+        raise RuntimeError(
+            f"Current firmware metadata does not match {board} {profile}: {path}"
+        )
+    if not metadata.get("sha256"):
+        raise RuntimeError(f"Current firmware metadata has no SHA-256: {path}")
+    return metadata
 
 
 def main() -> None:
@@ -197,7 +228,7 @@ def main() -> None:
     batch = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     # Unique trial directories preserve failures; the batch ID groups reliability results.
     failed = False
-    hardware_metadata = json.loads((results / "hardware-meta.json").read_text())
+    firmware_metadata = load_current_firmware(results, args.board, args.firmware_profile)
     for eap_mode in args.eap_modes:
         for trial in range(1, args.repeat + 1):
             now = datetime.now(timezone.utc)
@@ -226,7 +257,7 @@ def main() -> None:
             run_directory.mkdir()
             (run_directory / "run-meta.json").write_text(json.dumps({
                 **record, "case": args.case, "batch": batch, "requested_trials": args.repeat,
-                "firmware_sha256": hardware_metadata["sha256"],
+                "firmware_sha256": firmware_metadata["sha256"],
             }, indent=2) + "\n")
             try:
                 output = execute([
@@ -235,7 +266,7 @@ def main() -> None:
                     "-r", str(results / run_name), "multi_wlan/enterprise.py",
                 ], cwd=tests, log=log)
                 if re.search(r"\bskip\b", output):
-                    raise RuntimeError(f"Required {mode} connection test was skipped")
+                    raise RuntimeError(f"Required {eap_mode} connection test was skipped")
             except (RuntimeError, subprocess.TimeoutExpired) as error:
                 outcomes.append({**record, "status": "failed", "error": str(error)})
                 report.write_text(json.dumps(
@@ -244,9 +275,16 @@ def main() -> None:
                 failed = True
                 if not args.keep_going:
                     raise
-                print(f"{args.board} {mode} trial {trial}/{args.repeat}: failed: {error}", flush=True)
+                print(
+                    f"{args.board} {eap_mode} trial {trial}/{args.repeat}: "
+                    f"failed: {error}",
+                    flush=True,
+                )
                 continue
-            print(f"{args.board} {mode} trial {trial}/{args.repeat}: passed", flush=True)
+            print(
+                f"{args.board} {eap_mode} trial {trial}/{args.repeat}: passed",
+                flush=True,
+            )
             outcomes.append({**record, "status": "passed"})
             report.write_text(json.dumps(
                 report_payload(args.board, args.serial, serial_history, outcomes), indent=2

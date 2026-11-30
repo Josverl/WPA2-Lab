@@ -13,13 +13,26 @@ import os
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
-BOARDS = ("ESP32_GENERIC", "ESP32_GENERIC_S3", "ESP32_GENERIC_C3", "ESP32_GENERIC_C6", "ESP32_GENERIC_C5")
+BOARDS = (
+    "ESP32_GENERIC",
+    "ESP32_GENERIC_S3",
+    "ESP32_GENERIC_C3",
+    "ESP32_GENERIC_C6",
+    "ESP32_GENERIC_C5",
+    "ESP32_GENERIC_C2",
+    "ESP32_GENERIC_S2",
+)
 MODES = ("pwd", "peap", "ttls-eap", "ttls-mschapv2", "ttls-mschap", "ttls-pap", "ttls-chap", "tls", "tls-encrypted", "tls-encrypted-traditional")
 CORE_ARGUMENTS = ("missing_min_sec", "missing_eap_method", "invalid_min_sec", "invalid_eap_method",
                   "method_type", "missing_username", "missing_password", "missing_identity", "missing_ca")
 TLS_ARGUMENTS = ("tls_identity", "tls_certificate", "tls_private_key")
 OMITTED_LOG = "usb-kernel-history-1.log"
-FIRMWARE_PROFILES = ("Default", "Enterprise-only", "EAP-TLS Experimental")
+PROFILE_LABELS = (
+    ("default", "Default"),
+    ("enterprise-only", "Enterprise-only"),
+    ("eap-tls", "EAP-TLS Experimental"),
+)
+FIRMWARE_PROFILES = tuple(label for _, label in PROFILE_LABELS)
 
 
 def text(path: Path) -> str:
@@ -62,7 +75,7 @@ def command(arguments: dict) -> str:
 def status(run: dict | None) -> str:
     """Format a result while distinguishing missing, invalid, incomplete and failed runs."""
     if run is None:
-        return "NOT RUN"
+        return "-"
     if run.get("metadata", {}).get("invalid_reason"):
         return "INVALID (scheduling)"
     counts = run["counts"]
@@ -92,7 +105,7 @@ def argument_status(run: dict | None, experimental: bool) -> str:
     if matched == len(names):
         return f"PASS ({matched})"
     if experimental and not matched and not all(f"{name} rejected" in actual for name in CORE_ARGUMENTS):
-        return "NOT RUN"
+        return "-"
     return f"FAIL / INCOMPLETE ({matched}/{len(names)} rejected)"
 
 
@@ -124,7 +137,7 @@ def run_profile(run: dict) -> str:
 
 def profile_label(profile: str) -> str:
     """Return the human-facing profile name without changing stored metadata."""
-    return "EAP-TLS Experimental" if profile == "eap-tls" else profile
+    return dict(PROFILE_LABELS).get(profile, profile)
 
 
 def is_experimental(run: dict) -> bool:
@@ -157,10 +170,21 @@ def update_report(board: str | None = None, build: str | None = None, flash: str
         aborted = []
         issues = []
         metadata = {}
+        firmware_identities = {}
         for label in BOARDS:
             directory = RESULTS / label
             meta_path = directory / "hardware-meta.json"
             metadata[label] = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+            firmware_path = directory / "current-firmware.json"
+            if firmware_path.is_file():
+                metadata[label].update(json.loads(firmware_path.read_text()))
+            firmware_identities[label] = {}
+            for profile, _ in PROFILE_LABELS:
+                identity_path = directory / "firmware-identities" / f"{profile}.json"
+                if identity_path.is_file():
+                    firmware_identities[label][profile] = json.loads(identity_path.read_text())
+                elif metadata[label].get("profile") == profile:
+                    firmware_identities[label][profile] = metadata[label]
             for catalog in directory.rglob("failure-catalog.json"):
                 entries = json.loads(catalog.read_text())
                 for failure in entries.get("failures", []):
@@ -199,7 +223,7 @@ def update_report(board: str | None = None, build: str | None = None, flash: str
             "trial; it does not establish ten-trial reliability.",
             "Each board has separate Default, Enterprise-only and EAP-TLS Experimental firmware builds.",
             "Results are attributed to the firmware profile that was flashed for that run;",
-            "`NOT RUN` means no retained execution exists for that board/profile combination.", "",
+            "`-` means no retained execution exists for that board/profile combination.", "",
         ]
         sections = (
             (False, "Core PR results", ("negative", "lifecycle", *[mode for mode in MODES if not mode.startswith("tls")]),
@@ -231,7 +255,7 @@ def update_report(board: str | None = None, build: str | None = None, flash: str
                     build_profile = "full TLS" if profile == "EAP-TLS Experimental" else profile
                     cells = [label, profile, profile_build_status(meta.get("build", ""), build_profile)]
                     if profile == "Default":
-                        cells.extend(["NOT RUN"] * len(groups))
+                        cells.extend(["-"] * len(groups))
                     else:
                         key = "enterprise-only" if profile == "Enterprise-only" else "eap-tls"
                         cells.extend(summary_status(label, key, name, runs, latest) for name in groups)
@@ -241,13 +265,23 @@ def update_report(board: str | None = None, build: str | None = None, flash: str
                     "",
                     "**Negative cases** verify that invalid credentials or trust settings, such as a",
                     "wrong password or untrusted CA, are rejected. **Lifecycle** verifies reconnect",
-                    "and credential-change behavior. `NOT RUN` identifies coverage still missing for",
+                    "and credential-change behavior. `-` identifies coverage still missing for",
                     "that firmware profile and board; it is not a failure result.",
                 ]
-        lines += ["", "## Firmware identities", ""]
+        lines += [
+            "", "## Firmware identities", "",
+            "| Board | Firmware profile | Firmware | SHA-256 |",
+            "| --- | --- | --- | --- |",
+        ]
         for label in BOARDS:
-            meta = metadata[label]
-            lines.append(f"- **{label}**: {meta.get('firmware', 'not reported')}; SHA-256 `{meta.get('sha256', 'not reported')}`.")
+            for profile, profile_name in PROFILE_LABELS:
+                identity = firmware_identities[label].get(profile, {})
+                lines.append(table_row([
+                    label,
+                    profile_name,
+                    identity.get("firmware", "not reported"),
+                    f"`{identity.get('sha256', 'not reported')}`",
+                ]))
         for experimental in (False, True):
             heading = "Experimental run history (non-blocking)" if experimental else "Core / shared run history"
             lines += ["", f"## {heading}", "",

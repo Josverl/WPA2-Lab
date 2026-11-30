@@ -7,17 +7,21 @@ import json
 import os
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 MICROPYTHON = ROOT.parent / "micropython"
 IMAGE = "espressif/idf:v5.5.5@sha256:a9231d0697ab8f7517cc072e93b7c83e04907bfbfba80b6440d7dbbf90665cf2"
 BOARDS = (
-    "ESP32_GENERIC", 
-    "ESP32_GENERIC_C3", 
-    "ESP32_GENERIC_S3", 
-    "ESP32_GENERIC_C5", 
-    "ESP32_GENERIC_C6",
+    # "ESP32_GENERIC",
+    # "ESP32_GENERIC_C3",
+    # "ESP32_GENERIC_S3",
+    # "ESP32_GENERIC_C5",
+    # "ESP32_GENERIC_C6",
+    "ESP32_GENERIC_C2",
+    "ESP32_GENERIC_H2",
+    "ESP32_GENERIC_S2",
     )
 
 
@@ -46,6 +50,9 @@ def main() -> None:
         if args.profile == "tls":
             definitions += "#define MICROPY_PY_NETWORK_WPA_ENTERPRISE_EAP_TLS_EXPERIMENTAL (1)\n"
         (overlay / "mpconfigboard.h").write_text(definitions)
+        board_init = base / "board_init.c"
+        if board_init.is_file():
+            shutil.copy2(board_init, overlay / board_init.name)
         make_arguments.append(f"BOARD_DIR=/workspace/WPA2-Lab/local/boards/{name}")
     common = " ".join(shlex.quote(argument) for argument in make_arguments)
     build_commands = (

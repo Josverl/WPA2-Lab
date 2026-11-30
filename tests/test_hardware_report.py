@@ -19,6 +19,41 @@ spec.loader.exec_module(reporter)
 
 
 class ReportTest(unittest.TestCase):
+    def test_report_lists_firmware_identity_for_each_profile(self):
+        with tempfile.TemporaryDirectory(prefix="wpa2-report-firmware-test-") as temporary:
+            root = Path(temporary)
+            results = root / "results"
+            board = results / "ESP32_GENERIC_C3"
+            board.mkdir(parents=True)
+            firmware = board / "firmware.bin"
+            identities = board / "firmware-identities"
+            identities.mkdir()
+            (identities / "enterprise-only.json").write_text(json.dumps({
+                "board": "ESP32_GENERIC_C3",
+                "profile": "enterprise-only",
+                "firmware": str(firmware),
+                "sha256": "abc123",
+            }))
+
+            with patch.object(reporter, "ROOT", root), patch.object(reporter, "RESULTS", results):
+                content = reporter.update_report().read_text()
+
+            identities_section = content.split("## Firmware identities")[1].split(
+                "## Core / shared run history"
+            )[0]
+            self.assertIn(
+                f"| ESP32_GENERIC_C3 | Enterprise-only | {firmware} | `abc123` |",
+                identities_section,
+            )
+            self.assertIn(
+                "| ESP32_GENERIC_C3 | Default | not reported | `not reported` |",
+                identities_section,
+            )
+            self.assertIn(
+                "| ESP32_GENERIC_C3 | EAP-TLS Experimental | not reported | `not reported` |",
+                identities_section,
+            )
+
     def test_firmware_profile_results_are_not_mixed(self):
         with tempfile.TemporaryDirectory(prefix="wpa2-report-profile-test-") as temporary:
             root = Path(temporary)
@@ -45,11 +80,11 @@ class ReportTest(unittest.TestCase):
             with patch.object(reporter, "ROOT", root), patch.object(reporter, "RESULTS", results):
                 core = reporter.update_report().read_text().split("## Core PR results")[1].split("## EXPERIMENTAL")[0]
             self.assertIn(
-                "| ESP32_GENERIC_C3 | Enterprise-only | PASS | NOT RUN | NOT RUN | NOT RUN | PASS (1) |",
+                "| ESP32_GENERIC_C3 | Enterprise-only | PASS | - | - | - | PASS (1) |",
                 core,
             )
             self.assertIn(
-                "| ESP32_GENERIC_C3 | EAP-TLS Experimental | PASS | NOT RUN | NOT RUN | NOT RUN | **FAIL** (1) |",
+                "| ESP32_GENERIC_C3 | EAP-TLS Experimental | PASS | - | - | - | **FAIL** (1) |",
                 core,
             )
 
@@ -109,6 +144,33 @@ class ReportTest(unittest.TestCase):
             self.assertEqual(payload["serial"], "/dev/ttyACM0")
             self.assertEqual(payload["serial_history"], ["/dev/ttyACM1", "/dev/ttyACM0"])
 
+    def test_driver_uses_current_firmware_without_legacy_hardware_metadata(self):
+        with tempfile.TemporaryDirectory(prefix="wpa2-driver-firmware-test-") as temporary:
+            results = Path(temporary)
+            (results / "current-firmware.json").write_text(json.dumps({
+                "board": "ESP32_GENERIC_C3",
+                "profile": "enterprise-only",
+                "sha256": "abc123",
+            }))
+            prepare = ModuleType("prepare")
+            prepare.ROOT = results
+            prepare.MODES = reporter.MODES
+            driver_spec = importlib.util.spec_from_file_location(
+                "firmware_tests_current_firmware", ROOT / "scripts/run_firmware_tests.py"
+            )
+            if driver_spec is None or driver_spec.loader is None:
+                raise RuntimeError("Cannot load firmware test driver")
+            driver = importlib.util.module_from_spec(driver_spec)
+            with patch.dict(sys.modules, {"prepare": prepare, "update_hardware_report": reporter}):
+                driver_spec.loader.exec_module(driver)
+
+            metadata = driver.load_current_firmware(
+                results, "ESP32_GENERIC_C3", "enterprise-only"
+            )
+
+            self.assertEqual(metadata["sha256"], "abc123")
+            self.assertFalse((results / "hardware-meta.json").exists())
+
     def test_experimental_results_are_separate_and_kernel_log_stays_omitted(self):
         with tempfile.TemporaryDirectory(prefix="wpa2-report-test-") as temporary:
             root = Path(temporary)
@@ -153,8 +215,8 @@ class ReportTest(unittest.TestCase):
                     self.assertNotIn("| Flash |", core)
                     self.assertNotIn("Core argument checks", core)
                     self.assertNotIn("| Regression |", core)
-                    self.assertIn("| ESP32_GENERIC_C6 | Default | PASS | NOT RUN |", core)
-                    self.assertIn("| ESP32_GENERIC_C6 | Enterprise-only | PASS | NOT RUN |", core)
+                    self.assertIn("| ESP32_GENERIC_C6 | Default | PASS | - |", core)
+                    self.assertIn("| ESP32_GENERIC_C6 | Enterprise-only | PASS | - |", core)
                     self.assertIn("| ESP32_GENERIC_C6 | EAP-TLS Experimental | **FAIL** |", core)
                     self.assertIn("**Negative cases** verify that invalid credentials", core)
                     self.assertIn("**Lifecycle** verifies reconnect", core)
