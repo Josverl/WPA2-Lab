@@ -351,7 +351,7 @@ from **EXPERIMENTAL EAP-TLS results**, which are informative and non-blocking fo
 this PR. Each section has its own matrix, history and complete failure details;
 the optional TLS identity-fix diff is retained in the experimental section.
 The core matrix has separate Default, Enterprise-only and EAP-TLS Experimental rows for each
-board. Build-only profiles remain `NOT RUN`; physical results belong only to the
+board. Build-only profiles remain `-`; physical results belong only to the
 EAP-TLS Experimental profile currently flashed on the board.
 Argument and general regression evidence remain in run history rather than the
 core summary matrix. The experimental summary still separates the three TLS
@@ -375,32 +375,45 @@ behind its last successful trial. `--case wrong-password`, `wrong-ca`,
 `wrong-key-password`, `expired-time`, `reconnect` or `credential-change` selects
 an additional case; use only applicable EAP modes.
 
-To flash all three retained firmware profiles sequentially, use the suite
-driver. It flashes Default without EAP-mode tests, then flashes and tests
-Enterprise-only and EAP-TLS Experimental. It registers each custom image,
-tries mpflash first, falls back to esptool on a flash failure, runs all
-applicable positive/negative/lifecycle cases, and refreshes the report after
-every board. It never requests a full erase or filesystem format. The tested
-version is `mpflash 1.29.3`; older versions contain the C3 USB re-enumeration
-defect encountered in this lab:
+The suite driver supports Enterprise-only and EAP-TLS Experimental firmware.
+Use `--profile` to run only one profile, repeat it to select both, or omit it
+to run every configured profile.
+The driver uses mpflash for board discovery and its Python flashing API for
+board-scoped programming of the exact retained local image, without downloading
+or selecting cached release firmware. mpflash selects the chip-specific flash
+offset and baud rate and handles bootloader entry and retries through its esptool
+backend. Its initial cross-board gate runs the ESP32 Enterprise argument
+validation followed by positive physical tests for PWD, PEAP, and all supported
+TTLS phase-2 methods. It then runs PEAP wrong-password, wrong-CA, reconnect,
+and credential-change cases. Every successful connection verifies
+bidirectional TCP data. The report is refreshed after every board.
+It never requests a full erase or filesystem format. The tested version is
+`mpflash 1.29.3`, required both in the suite's Python environment and on PATH
+(install `requirements-tools.txt` into that environment). Older versions contain the C3 USB re-enumeration defect
+encountered in this lab:
 
 ```sh
 PATH="$PWD/local/firmware-env/bin:$PATH" \
   local/firmware-env/bin/python scripts/run_suite.py \
-  --boards ESP32_GENERIC_C3 --repeat 1
+  --profile eap-tls --repeat 1
 ```
 
-Omit `--boards` only when all five configured boards are connected. Physical
-tests remain globally sequential. Use `--repeat 10` for the reliability batch.
+The suite uses `mpflash list --json` to actively identify all connected
+supported boards. It opens candidate serial devices to identify them. To
+override detection, repeat `--device BOARD=DEVICE` for each explicitly selected
+board. Physical tests remain globally sequential. Use `--repeat 10` for the
+reliability batch.
 
 Use only the currently verified port belonging to that board. Run all multi-tests
 globally sequentially after single-board workers release their ports. Do not
 change RADIUS profiles or run discovery/fixture jobs concurrently with a multi-test.
 The server enables all configured EAP methods; PWD clients can negotiate PWD while
 the default remains PEAP. Any server-profile change must still be coordinated.
-The driver holds a global non-blocking lock across preparation and tests; a second
-driver is rejected before opening a device. Direct diagnostics/runners must still
-respect the same scheduling barrier.
+The suite holds a process lock for its complete run and the global hardware lock
+while discovering or flashing. The firmware-test driver holds the same hardware
+lock across preparation and tests. A concurrent suite, flash or test is rejected
+before opening a device. Direct diagnostics/runners must still respect the same
+scheduling barrier.
 
 For independently invoked runners, preserve stdout/stderr, the exact command,
 firmware identity/hash and `_results.json`, then run the updater immediately,
